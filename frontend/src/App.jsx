@@ -47,6 +47,8 @@ const ago = d => {
   return `${Math.floor(s / 86400)} d ago`;
 };
 
+const menuButtonStyle = { display: 'flex', alignItems: 'center', gap: 9, width: '100%', padding: '9px 10px', border: 0, borderRadius: 8, background: 'transparent', cursor: 'pointer', textAlign: 'left', color: 'inherit', font: 'inherit' };
+
 const mapPost = p => ({
   id: p.id,
   authorId: p.author?.id,
@@ -59,6 +61,17 @@ const mapPost = p => ({
   text: p.content || '',
   tags: p.tags || [],
   image: p.imageUrl,
+  video: p.videoUrl,
+  sharedPost: p.sharedPost && !p.sharedPost.unavailable ? {
+    id: p.sharedPost.id,
+    name: p.sharedPost.club?.name || p.sharedPost.author?.name || 'DIU Member',
+    role: subtitle(p.sharedPost.author),
+    avatar: p.sharedPost.club?.imageUrl || p.sharedPost.author?.avatarUrl,
+    text: p.sharedPost.content || '',
+    image: p.sharedPost.imageUrl || null,
+    video: p.sharedPost.videoUrl || null,
+    time: ago(p.sharedPost.createdAt)
+  } : null,
   imageAlt: 'Post image',
   likes: Number(p.counts?.reactions || 0),
   comments: Number(p.counts?.comments || 0),
@@ -278,6 +291,7 @@ function Header({
   setQuery,
   setMobileOpen,
   onViewProfile,
+  onOpenProfile,
   onSignOut,
   go,
   notes,
@@ -287,6 +301,24 @@ function Header({
   me
 }) {
   const [showProfile, setShowProfile] = useState(false);
+  const [searchResults, setSearchResults] = useState(null);
+  const [searching, setSearching] = useState(false);
+
+  useEffect(() => {
+    const term = query.trim();
+    if (term.length < 2) { setSearchResults(null); setSearching(false); return; }
+    let alive = true;
+    const timer = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const result = await api.search(term);
+        if (alive) setSearchResults(result);
+      } catch (error) {
+        if (alive) setSearchResults({ error: error.message });
+      } finally { if (alive) setSearching(false); }
+    }, 300);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [query]);
 
   return (
     <header className="topbar">
@@ -302,14 +334,25 @@ function Header({
         <Brand />
       </div>
 
-      <label className="searchbox">
-        <Search size={18} />
-        <input
-          value={query}
-          onChange={e => setQuery(e.target.value)}
-          placeholder="Search people, posts, clubs, opportunities..."
-        />
-      </label>
+      <div className="global-search-wrap" style={{ position: 'relative', flex: 1, maxWidth: 560 }}>
+        <label className="searchbox">
+          <Search size={18} />
+          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search people, posts, clubs, opportunities..." />
+        </label>
+        {searchResults && query.trim().length >= 2 && (
+          <div className="global-search-results card" style={{ position: 'absolute', zIndex: 50, top: 'calc(100% + 8px)', left: 0, right: 0, padding: 12, maxHeight: 420, overflowY: 'auto', boxShadow: '0 12px 35px #17152b22' }}>
+            {searching && <small>Searching…</small>}
+            {searchResults.error && <small>{searchResults.error}</small>}
+            {['people','posts','clubs','jobs','events'].map(group => (searchResults[group] || []).length > 0 && <section key={group} style={{ marginBottom: 10 }}>
+              <b style={{ textTransform: 'capitalize', fontSize: 12, color: 'var(--muted)' }}>{group}</b>
+              {(searchResults[group] || []).map(item => <button key={`${group}-${item.id}`} type="button" onClick={() => { setQuery(''); setSearchResults(null); if (group === 'people') onOpenProfile?.(item.id); else if (group === 'posts') { go('Home'); setQuery((item.content || '').slice(0, 60)); } else if (group === 'clubs') go('Clubs & Communities'); else if (group === 'jobs') go('Jobs & Internships'); else go('Campus Events'); }} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 4px', border: 0, background: 'transparent', cursor: 'pointer', color: 'inherit' }}>
+                <strong>{item.name || item.title || item.content?.slice(0, 70) || 'Result'}</strong><small style={{ display: 'block', color: 'var(--muted)' }}>{group === 'people' ? item.headline || item.department || 'DIU member' : group === 'posts' ? item.content?.slice(0, 90) : item.company || item.location || item.category || ''}</small>
+              </button>)}
+            </section>)}
+            {!searching && !searchResults.error && !['people','posts','clubs','jobs','events'].some(k => (searchResults[k] || []).length) && <small>No results found.</small>}
+          </div>
+        )}
+      </div>
 
       <div className="top-actions">
         <button className="top-icon" aria-label="Create">
@@ -368,15 +411,19 @@ function Header({
 function Composer({ onPost, me }) {
   const [text, setText] = useState('');
   const [mode, setMode] = useState('Post');
+  const [mediaFile, setMediaFile] = useState(null);
+  const fileRef = useRef(null);
 
   const submit = async () => {
-    if (!text.trim()) return;
+    if (!text.trim() && !mediaFile) return;
 
-    const ok = await onPost(text.trim(), mode);
+    const ok = await onPost(text.trim(), mode, mediaFile);
 
     if (ok) {
       setText('');
       setMode('Post');
+      setMediaFile(null);
+      if (fileRef.current) fileRef.current.value = '';
     }
   };
 
@@ -397,11 +444,11 @@ function Composer({ onPost, me }) {
 
       <div className="composer-bottom">
         <div className="composer-tools">
-          <button
-            onClick={() => setMode('Photo')}
-            className={mode === 'Photo' ? 'tool-selected' : ''}
-          >
+          <button type="button" onClick={() => { setMode('Photo'); fileRef.current?.click(); }} className={mode === 'Photo' ? 'tool-selected' : ''}>
             <ImageIcon size={17} /> Photo
+          </button>
+          <button type="button" onClick={() => { setMode('Video'); fileRef.current?.click(); }} className={mode === 'Video' ? 'tool-selected' : ''}>
+            <Video size={17} /> Video
           </button>
 
           <button
@@ -426,11 +473,13 @@ function Composer({ onPost, me }) {
         <button
           className="btn-primary post-btn"
           onClick={submit}
-          disabled={!text.trim()}
+          disabled={!text.trim() && !mediaFile}
         >
           Post
         </button>
       </div>
+      <input ref={fileRef} type="file" accept={mode === 'Video' ? 'video/mp4,video/webm,video/quicktime' : 'image/jpeg,image/png,image/webp,image/gif'} hidden onChange={e => setMediaFile(e.target.files?.[0] || null)} />
+      {mediaFile && <div className="composer-hint">Selected: {mediaFile.name}</div>}
 
       {mode !== 'Post' && (
         <div className="composer-hint">
@@ -450,7 +499,10 @@ function PostCard({
   onSave,
   onSend,
   onShare,
+  onDelete,
+  onEdit,
   onOpen,
+  meId,
   meAvatar,
   socket
 }) {
@@ -465,6 +517,7 @@ function PostCard({
   const [shareOpen, setShareOpen] = useState(false);
   const [shareComment, setShareComment] = useState('');
   const [sharing, setSharing] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   // Real-time comment update for this post.
   useEffect(() => {
@@ -606,12 +659,30 @@ function PostCard({
           </small>
         </div>
 
-        <button className="icon-button more-button" aria-label="More options">
-          <MoreHorizontal size={21} />
-        </button>
+        <div style={{ position: 'relative' }}>
+          <button className="icon-button more-button" aria-label="More options" aria-expanded={menuOpen} onClick={() => setMenuOpen(v => !v)}>
+            <MoreHorizontal size={21} />
+          </button>
+          {menuOpen && <div className="post-menu card" style={{ position: 'absolute', right: 0, top: '100%', zIndex: 20, minWidth: 170, padding: 6, boxShadow: '0 8px 24px #17152b22' }}>
+            {Number(post.authorId) === Number(meId) ? <>
+              <button type="button" onClick={() => { setMenuOpen(false); onEdit?.(post.id, post.text); }} style={menuButtonStyle}><Edit3 size={15}/> Edit post</button>
+              <button type="button" onClick={() => { setMenuOpen(false); onDelete?.(post.id); }} style={{...menuButtonStyle, color: '#d33'}}> <X size={15}/> Delete post</button>
+            </> : <button type="button" onClick={() => { setMenuOpen(false); navigator.clipboard?.writeText(`${window.location.origin}/?post=${post.id}`).then(() => alert('Post link copied.')).catch(() => alert('Could not copy link.')); }} style={menuButtonStyle}><Link2 size={15}/> Copy post link</button>}
+          </div>}
+        </div>
       </div>
 
-      <p className="post-text">{post.text}</p>
+      {post.text && <p className="post-text">{post.text}</p>}
+
+      {post.sharedPost && <div className="shared-post-preview card" style={{ border: '1px solid var(--border, #e5e2f2)', borderRadius: 12, padding: 12, margin: '10px 0' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+          <Avatar src={post.sharedPost.avatar} />
+          <div><strong>{post.sharedPost.name}</strong><small style={{ display: 'block', color: 'var(--muted)' }}>{post.sharedPost.role} · {post.sharedPost.time}</small></div>
+        </div>
+        {post.sharedPost.text && <p className="post-text">{post.sharedPost.text}</p>}
+        {post.sharedPost.image && <img src={post.sharedPost.image} alt="Shared post" style={{ width: '100%', maxHeight: 420, objectFit: 'cover', borderRadius: 8 }} />}
+        {post.sharedPost.video && <video controls src={post.sharedPost.video} style={{ width: '100%', maxHeight: 420, borderRadius: 8 }} />}
+      </div>}
 
       {post.tags?.length > 0 && (
         <div className="post-tags">
@@ -627,12 +698,11 @@ function PostCard({
         </div>
       )}
 
+      {post.video && <div className="post-image"><video controls src={post.video} style={{ width: '100%', maxHeight: 520, borderRadius: 10 }} /></div>}
+
       {post.image && (
         <div className="post-image">
-          <img
-            src={post.image}
-            alt={post.imageAlt || 'Post image'}
-          />
+          <img src={post.image} alt={post.imageAlt || 'Post image'} />
         </div>
       )}
 
@@ -766,9 +836,8 @@ function PostCard({
                 <p>{comment.content}</p>
 
                 <small>
-                  {comment.createdAt
-                    ? ago(comment.createdAt)
-                    : 'Just now'}
+                  {comment.createdAt ? ago(comment.createdAt) : 'Just now'}
+                  {(Number(comment.author?.id) === Number(meId) || Number(post.authorId) === Number(meId)) && <button type="button" onClick={async () => { if (!window.confirm('Delete this comment?')) return; try { await api.posts.removeComment(post.id, comment.id); setComments(items => items.filter(x => Number(x.id) !== Number(comment.id))); } catch (error) { alert(error.message || 'Comment could not be deleted.'); } }} style={{ marginLeft: 10, border: 0, background: 'none', color: '#c44', cursor: 'pointer' }}>Delete</button>}
                 </small>
               </div>
             </div>
@@ -1225,11 +1294,17 @@ export default function App() {
 
   /* ---------------- CREATE POST ---------------- */
 
-  const addPost = async (text, mode = 'Post') => {
+  const addPost = async (text, mode = 'Post', file = null) => {
     try {
+      let media = {};
+      if (file) {
+        const uploaded = await api.upload(file, 'posts');
+        media = uploaded.type === 'video' ? { videoUrl: uploaded.url } : { imageUrl: uploaded.url };
+      }
       const r = await api.posts.create({
         content: text,
-        kind: ({ Project: 'project', Event: 'event' })[mode] || 'post'
+        kind: ({ Project: 'project', Event: 'event' })[mode] || 'post',
+        ...media
       });
 
       if (r?.post) {
@@ -1335,6 +1410,27 @@ export default function App() {
     }
   };
 
+  /* ---------------- EDIT / DELETE POST ---------------- */
+
+  const deletePost = async id => {
+    if (!window.confirm('Delete this post permanently?')) return;
+    try {
+      await api.posts.remove(id);
+      setPosts(current => current.filter(p => Number(p.id) !== Number(id)));
+      loadSide();
+    } catch (error) { alert(error.message || 'Post could not be deleted.'); }
+  };
+
+  const editPost = async (id, oldContent) => {
+    const content = window.prompt('Edit your post', oldContent || '');
+    if (content === null || !content.trim()) return;
+    try {
+      const result = await api.posts.edit(id, content.trim());
+      if (result?.post) setPosts(current => current.map(p => Number(p.id) === Number(id) ? mapPost(result.post) : p));
+      else await loadFeed();
+    } catch (error) { alert(error.message || 'Post could not be updated.'); }
+  };
+
   /* ---------------- SEND COMMENT ---------------- */
 
   const sendComment = async (id, text) => {
@@ -1398,7 +1494,10 @@ export default function App() {
       onSave={savePost}
       onSend={sendComment}
       onShare={sharePost}
+      onDelete={deletePost}
+      onEdit={editPost}
       onOpen={openProfile}
+      meId={user.id}
       meAvatar={user.avatarUrl}
       socket={socket}
     />
@@ -1424,6 +1523,7 @@ export default function App() {
           setQuery={setQuery}
           setMobileOpen={setMobileOpen}
           onViewProfile={viewProfile}
+          onOpenProfile={openProfile}
           onSignOut={signOut}
           go={go}
           notes={notes}
