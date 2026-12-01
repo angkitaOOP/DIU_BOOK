@@ -4,6 +4,10 @@ import Page, { NotifBell, notes0 } from './Pages.jsx';
 import Auth from './Auth.jsx';
 import ProfilePage from './ProfilePage.jsx';
 import Network from './Network.jsx';
+import NetworkLive from './live/NetworkLive.jsx';
+import LiveMessages from './live/LiveMessages.jsx';
+import { LiveNotifBell, LiveNotificationsPage } from './live/LiveNotifications.jsx';
+import { useMsgUnread } from './live/shared.jsx';
 
 import {
   api,
@@ -297,6 +301,7 @@ function Header({
   notes,
   setNotes,
   msgs,
+  socket,
   role,
   me
 }) {
@@ -364,7 +369,7 @@ function Header({
           {msgs > 0 && <b className="badge">{msgs}</b>}
         </button>
 
-        <NotifBell notes={notes} setNotes={setNotes} go={go} />
+        <LiveNotifBell socket={socket} go={go} />
 
         <div className="profile-menu-wrap">
           <button
@@ -1124,6 +1129,7 @@ export default function App() {
   const feedRequestId = useRef(0);
 
   const [socket, setSocket] = useState(null);
+  const liveMsgs = useMsgUnread(socket, active);
 
   /* ---------------- AUTHENTICATION ---------------- */
 
@@ -1528,7 +1534,8 @@ export default function App() {
           go={go}
           notes={notes}
           setNotes={setNotes}
-          msgs={msgs}
+          msgs={liveMsgs}
+          socket={socket}
           role={user.role}
           me={user}
         />
@@ -1617,7 +1624,11 @@ export default function App() {
                   )}
                 </>
               ) : active === 'My Network' ? (
-                <Network openProfile={openProfile} />
+                <NetworkLive socket={socket} openProfile={openProfile} go={go} />
+              ) : active === 'Messages' ? (
+                <LiveMessages socket={socket} me={user} />
+              ) : active === 'Notifications' ? (
+                <LiveNotificationsPage go={go} />
               ) : (
                 <Page
                   name={active}
