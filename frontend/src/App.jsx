@@ -5,6 +5,7 @@ import Auth from './Auth.jsx';
 import ProfilePage from './ProfilePage.jsx';
 import Network from './Network.jsx';
 import NetworkLive from './live/NetworkLive.jsx';
+import ExploreVideos from './explore/ExploreVideos.jsx';
 import LiveMessages from './live/LiveMessages.jsx';
 import { LiveNotifBell, LiveNotificationsPage } from './live/LiveNotifications.jsx';
 import { useMsgUnread } from './live/shared.jsx';
@@ -1625,6 +1626,8 @@ export default function App() {
                 </>
               ) : active === 'My Network' ? (
                 <NetworkLive socket={socket} openProfile={openProfile} go={go} />
+              ) : active === 'Explore' ? (
+                <ExploreVideos openProfile={openProfile} />
               ) : active === 'Messages' ? (
                 <LiveMessages socket={socket} me={user} />
               ) : active === 'Notifications' ? (
