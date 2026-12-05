@@ -1652,13 +1652,15 @@ export default function App() {
                 <LiveNotificationsPage go={go} />
               ) : (
                 <Page
-                  name={active}
-                  posts={posts}
-                  go={go}
-                  notes={notes}
-                  setNotes={setNotes}
-                  onSignOut={signOut}
-                  renderPost={renderPost}
+                 name={active}
+                 posts={posts}
+                 go={go}
+                 notes={notes}
+                 setNotes={setNotes}
+                 onSignOut={signOut}
+                 renderPost={renderPost}
+                 user={user}
+                 onUserChange={setUser}
                 />
               )}
             </div>
