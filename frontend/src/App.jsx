@@ -359,11 +359,7 @@ function Header({
           </div>
         )}
       </div>
-
       <div className="top-actions">
-        <button className="top-icon" aria-label="Create">
-          <Plus size={19} />
-        </button>
 
         <button className="top-icon" aria-label="Messages" onClick={() => go('Messages')}>
           <MessageCircle size={19} />
