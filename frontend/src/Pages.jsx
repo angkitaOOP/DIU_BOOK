@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { api } from './lib/api';
 import { Bell, Play, Eye, Heart, FileText, Search, Send, Check, X, MapPin, Clock3, Bookmark, Briefcase, CalendarDays, UserPlus, GraduationCap, Hash, LogOut, ChevronLeft, Users, Compass, MessageCircle } from 'lucide-react';
 
 const img = id => `https://i.pravatar.cc/100?img=${id}`;
-const Av = ({ id, size = '' }) => <span className={`avatar ${size}`}><img src={img(id)} alt="" /></span>;
+const Av = ({ id, src, size = '' }) => <span className={`avatar ${size}`}><img src={src || img(id)} alt="" /></span>;
 const Head = ({ t, s, children }) => <div className="welcome-row"><div><h1>{t}</h1><p>{s}</p></div>{children}</div>;
 const Tabs = ({ items, v, set }) => <div className="feed-tabs" role="tablist">{items.map(i => <button key={i} role="tab" aria-selected={v === i} className={v === i ? 'selected' : ''} onClick={() => set(i)}>{i}</button>)}</div>;
 const Find = ({ q, set, ph }) => <label className="searchbox page-search"><Search size={18} /><input value={q} onChange={e => set(e.target.value)} placeholder={ph} /></label>;
@@ -57,43 +58,49 @@ function Notifications({ n, setN }) {
 }
 
 /* ---------- Jobs ---------- */
-const jobs = [
-  { id: 1, title: 'Junior Frontend Developer', org: 'Brain Station 23', kind: 'Alumni referral', loc: 'Dhaka', posted: '2 days ago', by: 'Tanvir Ahmed', tags: ['React', 'TypeScript'] },
-  { id: 2, title: 'UI/UX Design Intern', org: 'Pathao', kind: 'Internships', loc: 'Dhaka, hybrid', posted: '4 days ago', by: 'Sadia Islam', tags: ['Figma', 'Research'] },
-  { id: 3, title: 'Campus Hiring Day', org: 'Samsung R&D Bangladesh', kind: 'On-campus', loc: 'DIU Main Campus', posted: 'Dec 2', by: 'DIU Career Office', tags: ['SWE', 'CSE'] },
-  { id: 4, title: 'Backend Developer (Node.js)', org: 'Chaldal', kind: 'Jobs', loc: 'Dhaka', posted: '1 week ago', by: 'Mehedi Hasan', tags: ['Node.js', 'MySQL'] },
-  { id: 5, title: 'QA Engineer Intern', org: 'Bkash', kind: 'Internships', loc: 'Dhaka', posted: '1 week ago', by: 'DIU Career Office', tags: ['Testing', 'Python'] },
-  { id: 6, title: 'Mobile App Developer', org: 'Startup Bangladesh', kind: 'Alumni referral', loc: 'Remote', posted: '2 weeks ago', by: 'Rafi Chowdhury', tags: ['Flutter', 'Firebase'] },
-];
 function Jobs() {
-  const [tab, setTab] = useState('All'), [q, setQ] = useState(''), [saved, tSave] = useSet(), [applied, tApply] = useSet();
-  const list = jobs.filter(j => (tab === 'All' || j.kind === tab) && has(j, q));
-  return <><Head t="Jobs & internships" s="Roles from alumni and companies hiring DIU students." />
+  const [tab, setTab] = useState('All'), [q, setQ] = useState('');
+  const [items, setItems] = useState([]), [applications, setApplications] = useState([]), [me, setMe] = useState(null);
+  const [savedTab, setSavedTab] = useState(false), [showForm, setShowForm] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [form, setForm] = useState({ title: '', company: '', kind: 'job', location: '', description: '', tags: '', applyUrl: '', deadline: '' });
+  const kinds = { All: '', Jobs: 'job', Internships: 'internship', 'Alumni referral': 'alumni_referral', 'On-campus': 'on_campus' };
+  const load = async () => {
+    try {
+      const [jobsRes, meRes, appsRes] = await Promise.all([api.jobs.list({ q, ...(kinds[tab] ? { kind: kinds[tab] } : {}), ...(savedTab ? { saved: 1 } : {}) }), api.auth.me(), api.jobs.mine()]);
+      setItems(jobsRes.items || []); setMe(meRes.user || meRes); setApplications(appsRes.items || []); setError('');
+    } catch (e) { setError(e.message || 'Could not load opportunities.'); }
+  };
+  useEffect(() => { load(); }, [q, tab, savedTab]);
+  const canPost = me?.role === 'alumni' || me?.role === 'admin';
+  const setField = e => setForm(f => ({ ...f, [e.target.name]: e.target.value }));
+  const submit = async e => {
+    e.preventDefault(); setBusy(true); setError('');
+    try {
+      await api.jobs.create({ ...form, tags: form.tags.split(',').map(x => x.trim()).filter(Boolean), ...(form.deadline ? { deadline: form.deadline } : {}), ...(form.applyUrl ? { applyUrl: form.applyUrl } : {}) });
+      setForm({ title: '', company: '', kind: 'job', location: '', description: '', tags: '', applyUrl: '', deadline: '' }); setShowForm(false); await load();
+    } catch (e) { setError(e.message || 'Could not publish opportunity.'); }
+    finally { setBusy(false); }
+  };
+  const toggleSave = async j => { try { j.saved ? await api.jobs.unsave(j.id) : await api.jobs.save(j.id); await load(); } catch (e) { setError(e.message); } };
+  const apply = async j => { try { await api.jobs.apply(j.id, {}); await load(); } catch (e) { setError(e.message); } };
+  const list = items;
+  return <><Head t="Jobs & internships" s="Verified opportunities for DIU students and alumni.">{canPost && <button className="btn-primary btn-sm" onClick={() => setShowForm(v => !v)}>{showForm ? 'Cancel' : 'Post opportunity'}</button>}</Head>
+    {showForm && <form className="card list" onSubmit={submit}><h3>Post an opportunity</h3><label className="field"><span>Title</span><input name="title" value={form.title} onChange={setField} required minLength={3} /></label><label className="field"><span>Company / organization</span><input name="company" value={form.company} onChange={setField} required /></label><label className="field"><span>Opportunity type</span><select name="kind" value={form.kind} onChange={setField}><option value="job">Job</option><option value="internship">Internship</option><option value="alumni_referral">Alumni referral</option>{me?.role === 'admin' && <option value="on_campus">On-campus hiring</option>}</select></label><label className="field"><span>Location / work mode</span><input name="location" value={form.location} onChange={setField} placeholder="Dhaka, hybrid / remote" /></label><label className="field"><span>Description</span><textarea name="description" value={form.description} onChange={setField} rows={4} /></label><label className="field"><span>Skills (comma-separated)</span><input name="tags" value={form.tags} onChange={setField} placeholder="React, Figma, SQL" /></label><label className="field"><span>Application URL (optional)</span><input name="applyUrl" type="url" value={form.applyUrl} onChange={setField} placeholder="https://..." /></label><label className="field"><span>Deadline (optional)</span><input name="deadline" type="date" value={form.deadline} onChange={setField} /></label><button className="btn-primary btn-sm" disabled={busy}>{busy ? 'Publishing…' : 'Publish opportunity'}</button></form>}
+    {error && <p className="sub" role="alert">{error}</p>}
     <div className="toolbar"><Tabs items={['All', 'Jobs', 'Internships', 'Alumni referral', 'On-campus']} v={tab} set={setTab} /><Find q={q} set={setQ} ph="Search roles or companies" /></div>
-    {list.length ? <div className="card list">{list.map(j => <div className="row" key={j.id}><span className="logo-sq">{j.org[0]}</span>
-      <span className="row-main"><b>{j.title}</b><span className="sub">{j.org}, {j.loc}</span><span className="chips">{j.tags.map(t => <span className="tag" key={t}>{t}</span>)}<span className="tag sun">{j.kind}</span></span><small className="sub">Posted by {j.by} · {j.posted}</small></span>
-      <span className="row-actions"><button className={`icon-button ${saved.has(j.id) ? 'on' : ''}`} aria-pressed={saved.has(j.id)} aria-label="Save job" onClick={() => tSave(j.id)}><Bookmark size={18} fill={saved.has(j.id) ? 'currentColor' : 'none'} /></button>
-        <button className={`btn-primary btn-sm ${applied.has(j.id) ? 'btn-on' : ''}`} onClick={() => tApply(j.id)}>{applied.has(j.id) ? <><Check size={14} /> Applied</> : j.kind === 'On-campus' ? 'Register' : 'Apply'}</button></span></div>)}</div> : <Nothing t="No roles found" />}</>;
+    <div className="toolbar"><button className={`btn-outline btn-sm ${savedTab ? 'btn-on' : ''}`} onClick={() => setSavedTab(v => !v)}>{savedTab ? 'Showing saved · Show all' : 'Saved opportunities'}</button><span className="sub">My applications: {applications.length}</span></div>
+    {list.length ? <div className="card list">{list.map(j => <div className="row" key={j.id}><span className="logo-sq">{(j.company || '?')[0]}</span><span className="row-main"><b>{j.title}</b><span className="sub">{j.company}{j.location ? ` · ${j.location}` : ''}</span>{j.description && <span className="sub">{j.description}</span>}<span className="chips">{(j.tags || []).map(t => <span className="tag" key={t}>{t}</span>)}<span className="tag sun">{j.kind.replace('_', ' ')}</span></span><small className="sub">Posted by {j.postedBy?.name || 'DIU member'}{j.deadline ? ` · Deadline ${String(j.deadline).slice(0,10)}` : ''}</small>{j.applicationStatus && <small className="sub">Application: {j.applicationStatus}</small>}</span><span className="row-actions"><button className={`icon-button ${j.saved ? 'on' : ''}`} aria-label="Save opportunity" onClick={() => toggleSave(j)}><Bookmark size={18} fill={j.saved ? 'currentColor' : 'none'} /></button>{j.applyUrl ? <a className="btn-primary btn-sm" href={j.applyUrl} target="_blank" rel="noreferrer">Apply externally</a> : <button className="btn-primary btn-sm" disabled={!!j.applicationStatus || j.postedBy?.id === me?.id} onClick={() => apply(j)}>{j.applicationStatus ? 'Applied' : j.kind === 'on_campus' ? 'Register' : 'Apply'}</button>}</span></div>)}</div> : <div className="empty-search card"><Briefcase size={23}/><b>No opportunities yet</b><span>{savedTab ? 'You have not saved any opportunities.' : canPost ? 'Post a genuine opportunity to help DIU students discover it.' : 'No listings match right now. Check back later or connect with alumni for career advice.'}</span></div>}</>;
 }
 
 /* ---------- Events ---------- */
-const events = [
-  { id: 1, d: '24', m: 'Nov', title: 'DIU Tech Carnival', place: 'Main Auditorium', time: '10:00 AM', cat: 'Tech', tone: 'blue', host: 'CSE Society', going: 312 },
-  { id: 2, d: '27', m: 'Nov', title: 'Design Meetup Vol. 3', place: 'Innovation Lab', time: '2:30 PM', cat: 'Creative', tone: 'green', host: 'DIU Design Club', going: 94 },
-  { id: 3, d: '02', m: 'Dec', title: 'Career Connect 2026', place: 'DSC Campus', time: '11:00 AM', cat: 'Career', tone: 'orange', host: 'DIU Career Office', going: 528 },
-  { id: 4, d: '05', m: 'Dec', title: 'RoboSprint 2026', place: 'Robotics Lab', time: '9:00 AM', cat: 'Tech', tone: 'blue', host: 'DIU Robotics Club', going: 176 },
-  { id: 5, d: '12', m: 'Dec', title: 'Photo Walk: Old Dhaka', place: 'Meets at Gate 2', time: '6:30 AM', cat: 'Creative', tone: 'green', host: 'DIU Photography Club', going: 61 },
-  { id: 6, d: '18', m: 'Dec', title: 'Alumni Talk: Breaking into Product', place: 'Seminar Hall', time: '4:00 PM', cat: 'Career', tone: 'orange', host: 'Alumni Office', going: 140 },
-];
 function Events() {
-  const [tab, setTab] = useState('All'), [going, tGo] = useSet(), [q, setQ] = useState('');
-  const list = events.filter(e => (tab === 'All' || e.cat === tab) && has(e, q));
-  return <><Head t="Campus events" s="Workshops, fests and meetups happening at DIU." />
-    <div className="toolbar"><Tabs items={['All', 'Tech', 'Career', 'Creative']} v={tab} set={setTab} /><Find q={q} set={setQ} ph="Search events" /></div>
-    {list.length ? <div className="grid-cards">{list.map(e => <article className="card tile" key={e.id}>
-      <div className="tile-top"><div className={`event-date ${e.tone}`}><b>{e.d}</b><span>{e.m}</span></div><div><b>{e.title}</b><span className="sub">by {e.host}</span></div></div>
-      <span className="sub meta"><Clock3 size={13} /> {e.time}</span><span className="sub meta"><MapPin size={13} /> {e.place}</span>
-      <div className="tile-foot"><span className="sub">{e.going + (going.has(e.id) ? 1 : 0)} going</span><button className={`btn-primary btn-sm ${going.has(e.id) ? 'btn-on' : ''}`} aria-pressed={going.has(e.id)} onClick={() => tGo(e.id)}>{going.has(e.id) ? <><Check size={14} /> Going</> : 'I’m going'}</button></div></article>)}</div> : <Nothing t="No events found" />}</>;
+  const [tab, setTab] = useState('All'), [items, setItems] = useState([]), [q, setQ] = useState(''), [error, setError] = useState('');
+  const categories = ['All', 'Tech', 'Career', 'Creative'];
+  const load = async () => { try { const r = await api.events.list({ q, ...(tab !== 'All' ? { category: tab } : {}) }); setItems(r.items || []); setError(''); } catch (e) { setError(e.message || 'Could not load events.'); } };
+  useEffect(() => { load(); }, [q, tab]);
+  const toggleGoing = async ev => { try { ev.going ? await api.events.notGoing(ev.id) : await api.events.going(ev.id); await load(); } catch (e) { setError(e.message); } };
+  return <><Head t="Campus events" s="Workshops, fests and meetups happening at DIU." /><div className="toolbar"><Tabs items={categories} v={tab} set={setTab} /><Find q={q} set={setQ} ph="Search events" /></div>{error && <p role="alert" className="sub">{error}</p>}
+    {items.length ? <div className="grid-cards">{items.map(e => { const date = e.startsAt ? new Date(e.startsAt) : null; return <article className="card tile" key={e.id}><div className="tile-top"><div className="event-date blue"><b>{date && !Number.isNaN(date.getTime()) ? date.getDate() : '—'}</b><span>{date && !Number.isNaN(date.getTime()) ? date.toLocaleString(undefined, { month: 'short' }) : ''}</span></div><div><b>{e.title}</b><span className="sub">by {e.hostName || 'DIU community'}</span></div></div>{e.description && <p>{e.description}</p>}<span className="sub meta"><Clock3 size={13}/>{date ? date.toLocaleString() : 'Time not specified'}</span><span className="sub meta"><MapPin size={13}/>{e.location || 'Location to be announced'}</span><div className="tile-foot"><span className="sub">{e.goingCount || 0} going</span><button className={`btn-primary btn-sm ${e.going ? 'btn-on' : ''}`} aria-pressed={e.going} onClick={() => toggleGoing(e)}>{e.going ? <><Check size={14}/> Going</> : 'I’m going'}</button></div></article>; })}</div> : <div className="empty-search card"><CalendarDays size={23}/><b>No upcoming events listed</b><span>Check back for events posted by DIU clubs and authorized organizers.</span></div>}</>;
 }
 
 /* ---------- Clubs ---------- */
@@ -116,23 +123,14 @@ function Clubs() {
 }
 
 /* ---------- Alumni ---------- */
-const alumni = [
-  { id: 1, name: 'Tanvir Ahmed', img: 13, role: 'Software Engineer', org: 'Brain Station 23', batch: 2019, field: 'Engineering' },
-  { id: 2, name: 'Mehedi Hasan', img: 11, role: 'Product Engineer', org: 'Chaldal', batch: 2020, field: 'Product' },
-  { id: 3, name: 'Rafi Chowdhury', img: 60, role: 'Mobile Developer', org: 'Startup Bangladesh', batch: 2021, field: 'Engineering' },
-  { id: 4, name: 'Farzana Akter', img: 26, role: 'UX Designer', org: 'Pathao', batch: 2020, field: 'Design' },
-  { id: 5, name: 'Imran Kabir', img: 33, role: 'Data Analyst', org: 'Grameenphone', batch: 2018, field: 'Data' },
-  { id: 6, name: 'Samira Rahman', img: 45, role: 'Product Manager', org: 'Bkash', batch: 2019, field: 'Product' },
-];
 function Alumni({ go }) {
-  const [tab, setTab] = useState('All'), [con, tCon] = useSet(), [q, setQ] = useState('');
-  const list = alumni.filter(a => (tab === 'All' || a.field === tab) && has(a, q));
-  return <><Head t="Alumni connect" s="Learn from people who studied where you study." />
-    <div className="toolbar"><Tabs items={['All', 'Engineering', 'Design', 'Product', 'Data']} v={tab} set={setTab} /><Find q={q} set={setQ} ph="Search name or company" /></div>
-    {list.length ? <div className="grid-cards">{list.map(a => <article className="card tile" key={a.id}>
-      <div className="tile-top"><Av id={a.img} size="avatar-lg" /><div><b>{a.name}</b><span className="sub">{a.role} at {a.org}</span></div></div>
-      <span className="sub meta"><GraduationCap size={14} /> DIU batch of {a.batch}</span>
-      <div className="tile-foot"><button className="btn-outline btn-sm" onClick={() => go('Messages')}><MessageCircle size={14} /> Message</button><button className={`btn-primary btn-sm ${con.has(a.id) ? 'btn-on' : ''}`} aria-pressed={con.has(a.id)} onClick={() => tCon(a.id)}>{con.has(a.id) ? <><Check size={14} /> Requested</> : <><UserPlus size={14} /> Connect</>}</button></div></article>)}</div> : <Nothing t="No alumni found" />}</>;
+  const [tab, setTab] = useState('All'), [q, setQ] = useState(''), [items, setItems] = useState([]), [error, setError] = useState(''), [pending, setPending] = useState(new Set());
+  const fields = ['All', 'Engineering', 'Design', 'Product', 'Data'];
+  const load = async () => { try { const r = await api.users.list({ role: 'alumni', q, ...(tab !== 'All' ? { industry: tab } : {}) }); setItems(r.items || []); setError(''); } catch (e) { setError(e.message || 'Could not load alumni.'); } };
+  useEffect(() => { load(); }, [q, tab]);
+  const connect = async a => { try { await api.connections.request(a.id); setPending(p => new Set(p).add(a.id)); await load(); } catch (e) { setError(e.message || 'Could not send connection request.'); } };
+  return <><Head t="Alumni connect" s="Find DIU graduates, explore their career paths and build professional connections."/><div className="toolbar"><Tabs items={fields} v={tab} set={setTab}/><Find q={q} set={setQ} ph="Search name, company or department"/></div>{error && <p role="alert" className="sub">{error}</p>}
+    {items.length ? <div className="grid-cards">{items.map(a => <article className="card tile" key={a.id}><div className="tile-top"><Av id={13} src={a.avatarUrl} size="avatar-lg"/><div><b>{a.name}</b><span className="sub">{a.headline || 'DIU Alumni'}{a.company ? ` · ${a.company}` : ''}</span></div></div><span className="sub meta"><GraduationCap size={14}/>{[a.department, a.batch ? `Class of ${a.batch}` : null].filter(Boolean).join(' · ') || 'DIU graduate'}</span>{a.industry && <span className="tag">{a.industry}</span>}<div className="tile-foot">{a.connectionStatus === 'connected' ? <button className="btn-outline btn-sm" onClick={() => go('Messages')}><MessageCircle size={14}/> Message</button> : <button className="btn-primary btn-sm" disabled={a.connectionStatus === 'pending_sent' || pending.has(a.id)} onClick={() => connect(a)}>{a.connectionStatus === 'pending_sent' || pending.has(a.id) ? <><Check size={14}/> Requested</> : <><UserPlus size={14}/> Connect</>}</button>}</div></article>)}</div> : <div className="empty-search card"><GraduationCap size={23}/><b>No alumni profiles to show yet</b><span>Alumni will appear here after completing their profile and enabling discoverability. Try another search or filter.</span></div>}</>;
 }
 
 /* ---------- My Network ---------- */
