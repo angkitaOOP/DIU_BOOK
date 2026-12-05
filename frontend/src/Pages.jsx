@@ -1,3 +1,4 @@
+import { api } from './lib/api';
 import ClubPage from './ClubPage.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from './lib/api';
@@ -193,22 +194,154 @@ function Saved({ posts, renderPost, go }) {
 }
 
 /* ---------- Settings ---------- */
-function Settings({ onSignOut }) {
-  const [s, setS] = useState({ reactions: true, messages: true, jobs: true, events: false, visible: true, alumni: true, online: true });
-  const [dept, setDept] = useState('Software Engineering'), [saved, setSaved] = useState(false);
+function Settings({ onSignOut, user, onUserChange }) {
+  const [s, setS] = useState({
+    reactions: true,
+    messages: true,
+    jobs: true,
+    events: false,
+    visible: true,
+    alumni: true,
+    online: true
+  });
+
+  const [name, setName] = useState(user?.name || '');
+  const [dept, setDept] = useState(user?.department || '');
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+    const saveChanges = async () => {
+    try {
+      setLoading(true);
+      setError('');
+      setSaved(false);
+
+      if (!name.trim()) {
+        setError('Name cannot be empty.');
+        return;
+      }
+
+      const response = await api.users.updateMe({
+        name: name.trim(),
+        department: dept.trim()
+      });
+
+      onUserChange(response.user);
+
+      setSaved(true);
+
+    } catch (err) {
+      setError(err.message || 'Could not save changes.');
+    } finally {
+      setLoading(false);
+    }
+  };
   const row = (k, t, d) => <div className="row"><span className="row-main"><b>{t}</b><span className="sub">{d}</span></span><Toggle on={s[k]} set={v => setS({ ...s, [k]: v })} label={t} /></div>;
   return <><Head t="Settings" s="Control what you see and who sees you." />
-    <section className="card"><div className="row"><span className="row-main"><h3>Account</h3></span></div>
-      <div className="row"><label className="field set-field"><span>DIU email</span><div className="field-box"><input value="urbi@diu.edu.bd" readOnly aria-readonly="true" /><Check size={16} /></div></label></div>
-      <div className="row"><label className="field set-field"><span>Department</span><input value={dept} onChange={e => { setDept(e.target.value); setSaved(false); }} /></label></div>
-      <div className="row"><button className="btn-primary btn-sm" onClick={() => setSaved(true)}>Save changes</button>{saved && <span className="sub" role="status">Changes saved</span>}</div></section>
+  <section className="card">
+
+  <div className="row">
+    <span className="row-main">
+      <h3>Account</h3>
+    </span>
+  </div>
+
+  {/* User Name */}
+  <div className="row">
+    <label className="field set-field">
+      <span>Full name</span>
+
+      <input
+        type="text"
+        value={name}
+        onChange={e => {
+          setName(e.target.value);
+          setSaved(false);
+        }}
+        placeholder="Enter your name"
+      />
+    </label>
+  </div>
+
+  {/* DIU Email */}
+  <div className="row">
+    <label className="field set-field">
+      <span>DIU email</span>
+
+      <div className="field-box">
+        <input
+          type="email"
+          value={user?.email || ''}
+          readOnly
+          aria-readonly="true"
+        />
+
+        <Check size={16} />
+      </div>
+    </label>
+  </div>
+
+  {/* Department */}
+  <div className="row">
+    <label className="field set-field">
+      <span>Department</span>
+
+      <input
+        type="text"
+        value={dept}
+        onChange={e => {
+          setDept(e.target.value);
+          setSaved(false);
+        }}
+        placeholder="Enter your department"
+      />
+    </label>
+  </div>
+
+  {/* Save Button */}
+  <div className="row">
+
+    <button
+      className="btn-primary btn-sm"
+      onClick={saveChanges}
+      disabled={loading}
+    >
+      {loading ? 'Saving...' : 'Save changes'}
+    </button>
+
+    {saved && (
+      <span className="sub" role="status">
+        Changes saved successfully!
+      </span>
+    )}
+
+    {error && (
+      <span className="sub" role="alert">
+        {error}
+      </span>
+    )}
+
+  </div></section>
     <section className="card"><div className="row"><span className="row-main"><h3>Notifications</h3></span></div>{row('reactions', 'Reactions and comments', 'When someone responds to your posts')}{row('messages', 'New messages', 'Chats from batchmates, alumni and clubs')}{row('jobs', 'Job alerts', 'Referrals and on-campus drives')}{row('events', 'Event reminders', 'The day before an event you joined')}</section>
     <section className="card"><div className="row"><span className="row-main"><h3>Privacy</h3></span></div>{row('visible', 'Profile visible to DIU members', 'Only people with a DIU email can see it')}{row('alumni', 'Let alumni message me', 'Alumni can send you requests and referrals')}{row('online', 'Show when I’m active', 'A green dot next to your name')}</section>
     <button className="btn-outline signout" onClick={onSignOut}><LogOut size={16} /> Sign out</button></>;
 }
 
-export default function Page({ name, posts, renderPost, go, onSignOut, notes, setNotes }) {
-  const map = { Messages: <Messages />, Notifications: <Notifications n={notes} setN={setNotes} />, 'Jobs & Internships': <Jobs />, 'Campus Events': <Events />, 'Clubs & Communities': <ClubPage />, 'Alumni Connect': <Alumni go={go} />, 'My Network': <Network go={go} />, Explore: <Explore go={go} />, 'Saved Posts': <Saved posts={posts} renderPost={renderPost} go={go} />, Settings: <Settings onSignOut={onSignOut} /> };
+export default function Page({
+  name,
+  posts,
+  renderPost,
+  go,
+  onSignOut,
+  notes,
+  setNotes,
+  user,
+  onUserChange
+}) {
+  const map = { Messages: <Messages />, Notifications: <Notifications n={notes} setN={setNotes} />, 'Jobs & Internships': <Jobs />, 'Campus Events': <Events />, 'Clubs & Communities': <ClubPage />, 'Alumni Connect': <Alumni go={go} />, 'My Network': <Network go={go} />, Explore: <Explore go={go} />, 'Saved Posts': <Saved posts={posts} renderPost={renderPost} go={go} />, Settings: <Settings onSignOut={onSignOut}
+    user={user}
+    onUserChange={onUserChange}
+  /> };
   return map[name] || <Explore go={go} />;
 }
 
