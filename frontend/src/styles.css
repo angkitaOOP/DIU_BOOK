@@ -446,3 +446,298 @@ button{border:0;background:none}
   }
 }
 
+/* Comment section */
+.comments-panel {
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.comments-status {
+  color: var(--mute);
+  font-size: 13px;
+  padding: 8px 0;
+}
+
+.comment-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.comment-bubble {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 13px;
+  min-width: 0;
+  flex: 1;
+}
+
+.comment-bubble strong {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+
+.comment-bubble p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.comment-bubble small {
+  display: block;
+  color: var(--mute);
+  font-size: 11px;
+  margin-top: 6px;
+}
+
+.comment-entry {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.comment-entry input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  padding: 0 16px;
+  outline: 0;
+}
+
+.comment-entry input:focus {
+  border-color: var(--ink);
+}
+
+.comment-entry button {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--sun);
+  display: grid;
+  place-items: center;
+}
+
+.comment-entry button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+
+/* =====================================
+   DIU-LINK DARK MODE
+   New theme styles
+===================================== */
+
+.app-shell {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+/* Dark theme color palette */
+.app-shell[data-theme="dark"] {
+  --ink: #edf0f7;
+  --bg: #151923;
+  --mute: #a5adbd;
+  --line: #343c4b;
+
+  --iris: #a59aff;
+  --iris-soft: #302d4a;
+  --mint: #234538;
+  --sun-soft: #493e20;
+
+  color: var(--ink);
+  background: var(--bg);
+}
+
+/* Main page and navigation */
+.app-shell[data-theme="dark"] .sidebar,
+.app-shell[data-theme="dark"] .main-area {
+  background: var(--bg);
+}
+
+.app-shell[data-theme="dark"] .topbar {
+  background: rgba(21, 25, 35, 0.9);
+}
+
+/* Cards and panels */
+.app-shell[data-theme="dark"] .card,
+.app-shell[data-theme="dark"] .profile-mini,
+.app-shell[data-theme="dark"] .profile-dropdown,
+.app-shell[data-theme="dark"] .notif-panel,
+.app-shell[data-theme="dark"] .modal-box {
+  background: #202735;
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+/* Buttons and search fields */
+.app-shell[data-theme="dark"] .icon-button,
+.app-shell[data-theme="dark"] .top-icon,
+.app-shell[data-theme="dark"] .profile-trigger,
+.app-shell[data-theme="dark"] .searchbox,
+.app-shell[data-theme="dark"] .sort {
+  background: #252e3d;
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.app-shell[data-theme="dark"] .icon-button:hover,
+.app-shell[data-theme="dark"] .top-icon:hover,
+.app-shell[data-theme="dark"] .profile-dropdown button:hover {
+  background: #343e50;
+}
+
+/* Navigation */
+.app-shell[data-theme="dark"] .nav-item {
+  color: #c4ccda;
+}
+
+.app-shell[data-theme="dark"] .nav-item:hover {
+  background: #252e3d;
+}
+
+.app-shell[data-theme="dark"] .nav-item.active {
+  background: var(--sun);
+  color: #17142e;
+}
+
+/* Text and secondary content */
+.app-shell[data-theme="dark"] .profile-mini-copy span,
+.app-shell[data-theme="dark"] .profile-stats span,
+.app-shell[data-theme="dark"] .side-label,
+.app-shell[data-theme="dark"] .sub,
+.app-shell[data-theme="dark"] .welcome-row p {
+  color: var(--mute);
+}
+
+/* Inputs */
+.app-shell[data-theme="dark"] input,
+.app-shell[data-theme="dark"] textarea,
+.app-shell[data-theme="dark"] select {
+  color: var(--ink);
+}
+
+.app-shell[data-theme="dark"] input::placeholder,
+.app-shell[data-theme="dark"] textarea::placeholder {
+  color: #929bad;
+}
+
+.app-shell[data-theme="dark"] .chat-input input,
+.app-shell[data-theme="dark"] .comment-entry input {
+  background: #252e3d;
+  border-color: var(--line);
+}
+
+/* Feed and post interactions */
+.app-shell[data-theme="dark"] .feed-tabs button {
+  color: #c4ccda;
+}
+
+.app-shell[data-theme="dark"] .feed-tabs button:hover,
+.app-shell[data-theme="dark"] .np-item:hover,
+.app-shell[data-theme="dark"] .chat-row:hover {
+  background: #303a4a;
+}
+
+.app-shell[data-theme="dark"] .composer-tools button {
+  background: #303a4a;
+  color: var(--ink);
+}
+
+.app-shell[data-theme="dark"] .comment-bubble,
+.app-shell[data-theme="dark"] .bubble,
+.app-shell[data-theme="dark"] .chat-row.active {
+  background: #303a4a;
+  color: var(--ink);
+}
+
+/* Dropdowns and notifications */
+.app-shell[data-theme="dark"] .profile-dropdown button,
+.app-shell[data-theme="dark"] .np-item {
+  color: var(--ink);
+}
+
+.app-shell[data-theme="dark"] .np-item.unread,
+.app-shell[data-theme="dark"] .notif.unread {
+  background: #292f40;
+}
+
+/* Tables, separators and borders */
+.app-shell[data-theme="dark"] hr,
+.app-shell[data-theme="dark"] .side-divider,
+.app-shell[data-theme="dark"] .thread-head,
+.app-shell[data-theme="dark"] .chat-list,
+.app-shell[data-theme="dark"] .chat-input {
+  border-color: var(--line);
+}
+
+/* Theme toggle */
+.app-shell[data-theme="dark"] .theme-toggle {
+  background: #303a4a;
+  color: #ffcf33;
+  border-color: var(--line);
+}
+
+/* Keep brand identity */
+.app-shell[data-theme="dark"] .brand-name {
+  color: var(--ink);
+}
+
+.app-shell[data-theme="dark"] .brand-name span {
+  color: #17142e;
+}
+
+/* Additional dark mode coverage */
+
+.app-shell[data-theme="dark"] .post-card,
+.app-shell[data-theme="dark"] .stories,
+.app-shell[data-theme="dark"] .explore-tile,
+.app-shell[data-theme="dark"] .media-card,
+.app-shell[data-theme="dark"] .notif-panel,
+.app-shell[data-theme="dark"] .modal-box,
+.app-shell[data-theme="dark"] .profile-dropdown {
+  background-color: #202735;
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.app-shell[data-theme="dark"] .btn-outline {
+  background: #252e3d;
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.app-shell[data-theme="dark"] .btn-primary {
+  background: var(--sun);
+  color: #17142e;
+}
+
+.app-shell[data-theme="dark"] .welcome-date {
+  background: #303a4a;
+  color: var(--ink);
+}
+
+.app-shell[data-theme="dark"] .post-label,
+.app-shell[data-theme="dark"] .role-chip {
+  color: #17142e;
+}
+
+.app-shell[data-theme="dark"] .avatar-profile-xl {
+  border-color: #202735;
+}
+
+.app-shell[data-theme="dark"] .bubble.me {
+  background: #5145a5;
+  color: #ffffff;
