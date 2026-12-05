@@ -5,7 +5,11 @@ import { fileURLToPath } from 'node:url';
 import mysql from 'mysql2/promise';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
-const sql = fs.readFileSync(path.join(dir, '../database/schema.sql'), 'utf8');
+// The schema file is also importable manually in phpMyAdmin. For this script,
+ // remove its CREATE DATABASE / USE defaults so DB_NAME from .env is authoritative.
+const sql = fs.readFileSync(path.join(dir, '../database/schema.sql'), 'utf8')
+  .replace(/CREATE DATABASE IF NOT EXISTS[\s\S]*?;\s*/i, '')
+  .replace(/^USE\s+[^;]+;\s*/im, '');
 const dbName = process.env.DB_NAME || 'diulink';
 if (!/^[A-Za-z0-9_]+$/.test(dbName)) throw new Error('DB_NAME may only contain letters, numbers and underscores');
 
