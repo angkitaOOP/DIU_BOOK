@@ -39,10 +39,31 @@ const page = async (req, res, opts) => {
     params.push(cursor);
   }
 
+  const category = String(req.query.category || '').trim();
+  const kind = String(req.query.kind || '').trim();
+  const since = String(req.query.since || '').trim();
+  if (category && category !== 'All') {
+    where.push('p.category = ?');
+    params.push(category);
+  }
+  if (['post', 'project', 'event', 'announcement', 'share'].includes(kind)) {
+    where.push('p.kind = ?');
+    params.push(kind);
+  }
+  if (since === '24h') where.push('p.created_at >= (NOW() - INTERVAL 1 DAY)');
+  else if (since === '7d') where.push('p.created_at >= (NOW() - INTERVAL 7 DAY)');
+  else if (since === '30d') where.push('p.created_at >= (NOW() - INTERVAL 30 DAY)');
+
+  const sort = String(req.query.sort || '').toLowerCase();
+  const order = sort === 'popular'
+    ? '(SELECT COUNT(*) FROM reactions rr WHERE rr.post_id = p.id) DESC, p.id DESC'
+    : 'p.id DESC';
+
   const items = await fetchPosts(req.user.id, {
     where: where.join(' AND '),
     params,
-    limit
+    limit,
+    order
   });
 
   res.json({
@@ -106,9 +127,11 @@ router.get('/tag/:tag', asyncHandler(async (req, res) =>
 
 router.get('/trending/tags', asyncHandler(async (_req, res) => {
   const rows = await q(
-    `SELECT h.tag, COUNT(*) AS posts
+    `SELECT h.tag, COUNT(DISTINCT h.post_id) AS posts,
+            COALESCE(MAX(p.category), 'Campus life') AS category
      FROM post_hashtags h
      JOIN posts p ON p.id = h.post_id
+     JOIN users u ON u.id = p.user_id AND u.status = 'active'
      WHERE p.created_at > (NOW() - INTERVAL 7 DAY)
      GROUP BY h.tag
      ORDER BY posts DESC, h.tag
@@ -118,7 +141,8 @@ router.get('/trending/tags', asyncHandler(async (_req, res) => {
   res.json({
     items: rows.map(r => ({
       tag: `#${r.tag}`,
-      posts: r.posts
+      posts: Number(r.posts),
+      category: r.category
     }))
   });
 }));

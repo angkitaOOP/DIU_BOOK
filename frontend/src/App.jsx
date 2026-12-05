@@ -920,7 +920,21 @@ function Stories() {
 
 /* ---------------- RIGHT SIDEBAR ---------------- */
 
-function RightRail({ people, onConnect, onOpen }) {
+function RightRail({ people, onConnect, onOpen, onTrend, onViewEvents }) {
+  const [trends, setTrends] = useState([]);
+  const [events, setEvents] = useState([]);
+  const [railError, setRailError] = useState('');
+  useEffect(() => {
+    let alive = true;
+    Promise.all([api.posts.trendingTags(), api.events.list({ limit: 3 })])
+      .then(([tr, ev]) => {
+        if (!alive) return;
+        setTrends(Array.isArray(tr?.items) ? tr.items : []);
+        setEvents(Array.isArray(ev?.items) ? ev.items : []);
+      })
+      .catch(error => { if (alive) setRailError(error.message || 'Campus updates could not be loaded.'); });
+    return () => { alive = false; };
+  }, []);
   return (
     <aside className="right-rail">
       <section className="right-card card">
@@ -933,29 +947,15 @@ function RightRail({ people, onConnect, onOpen }) {
           <TrendingUp size={18} className="muted-icon" />
         </div>
 
-        {[
-          ['#DIUInnovationWeek', '1.2k posts', 'Technology'],
-          ['#CSEFest2026', '864 posts', 'Campus life'],
-          ['#InternshipDiaries', '532 posts', 'Career'],
-          ['#DIUPhotography', '319 posts', 'Creative']
-        ].map(t => (
-          <button className="trend-item" key={t[0]}>
-            <span className="trend-number">
-              <Hash size={15} />
-            </span>
-
-            <span className="trend-copy">
-              <b>{t[0]}</b>
-              <small>{t[1]} · {t[2]}</small>
-            </span>
-
+        {trends.length ? trends.map(t => (
+          <button className="trend-item" key={t.tag} onClick={() => onTrend?.(t.tag)}>
+            <span className="trend-number"><Hash size={15} /></span>
+            <span className="trend-copy"><b>{t.tag}</b><small>{Number(t.posts).toLocaleString()} posts · {t.category || 'Campus'}</small></span>
             <ArrowUpRight size={15} />
           </button>
-        ))}
+        )) : <p className="empty-note">{railError || 'No trending hashtags yet. Add #hashtags to posts to start a trend.'}</p>}
 
-        <button className="see-more">
-          Explore trending <ArrowUpRight size={14} />
-        </button>
+        <button className="see-more" onClick={() => onTrend?.('')}>Explore trending <ArrowUpRight size={14} /></button>
       </section>
 
       <section className="right-card card">
@@ -965,32 +965,16 @@ function RightRail({ people, onConnect, onOpen }) {
             <p>Make your campus days count</p>
           </div>
 
-          <button className="text-link">View all</button>
+          <button className="text-link" onClick={onViewEvents}>View all</button>
         </div>
 
-        <EventMini
-          day="24"
-          month="NOV"
-          title="DIU Tech Carnival"
-          meta="10:00 AM · Main Auditorium"
-          tone="blue"
-        />
-
-        <EventMini
-          day="27"
-          month="NOV"
-          title="Design Meetup Vol. 3"
-          meta="2:30 PM · Innovation Lab"
-          tone="green"
-        />
-
-        <EventMini
-          day="02"
-          month="DEC"
-          title="Career Connect 2026"
-          meta="11:00 AM · DSC Campus"
-          tone="orange"
-        />
+        {events.length ? events.map((event, index) => {
+          const date = new Date(event.startsAt);
+          const day = Number.isNaN(date.getTime()) ? '--' : String(date.getDate()).padStart(2, '0');
+          const month = Number.isNaN(date.getTime()) ? '' : date.toLocaleString('en', { month: 'short' }).toUpperCase();
+          const meta = `${Number.isNaN(date.getTime()) ? 'Date TBA' : date.toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' })} · ${event.location || 'DIU Campus'}`;
+          return <EventMini key={event.id} day={day} month={month} title={event.title} meta={meta} tone={['blue', 'green', 'orange'][index % 3]} />;
+        }) : <p className="empty-note">{railError || 'No upcoming events have been published yet.'}</p>}
       </section>
 
       <section className="right-card card people-card">
@@ -1139,6 +1123,8 @@ export default function App() {
 
   const [people, setPeople] = useState([]);
   const [feedTab, setFeedTab] = useState('forYou');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [feedFilters, setFeedFilters] = useState({ category: 'All', kind: 'all', since: 'any', sort: 'latest' });
   const [feedErr, setFeedErr] = useState('');
   const feedRequestId = useRef(0);
 
@@ -1220,7 +1206,7 @@ export default function App() {
     const requestId = ++feedRequestId.current;
 
     try {
-      const result = await api.posts.feed({ tab });
+      const result = await api.posts.feed({ tab: tab === 'forYou' ? undefined : tab, category: feedFilters.category, kind: feedFilters.kind === 'all' ? undefined : feedFilters.kind, since: feedFilters.since === 'any' ? undefined : feedFilters.since, sort: feedFilters.sort });
 
       if (requestId !== feedRequestId.current) return;
 
@@ -1246,7 +1232,7 @@ export default function App() {
     return () => {
       feedRequestId.current += 1;
     };
-  }, [user?.id, feedTab]);
+  }, [user?.id, feedTab, feedFilters]);
 
   /* ---------------- REAL-TIME GLOBAL FEED ---------------- */
 
@@ -1263,7 +1249,7 @@ export default function App() {
     return () => {
       socket.off('feed:refresh', handleFeedRefresh);
     };
-  }, [socket, user?.id, feedTab]);
+  }, [socket, user?.id, feedTab, feedFilters]);
 
   /* ---------------- PROFILE ---------------- */
 
@@ -1614,11 +1600,37 @@ export default function App() {
                       </button>
                     ))}
 
-                    <button className="filter-button">
+                    <button className="filter-button" type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(v => !v)}>
                       <SlidersHorizontal size={15} />
                       Filters
                     </button>
                   </div>
+
+                  {filtersOpen && (
+                    <section className="card" style={{ padding: 16, marginBottom: 14, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: 12 }}>
+                      <label style={{ display: 'grid', gap: 5, fontSize: 13 }}>Category
+                        <select value={feedFilters.category} onChange={e => setFeedFilters(v => ({ ...v, category: e.target.value }))}>
+                          {['All', 'Promotional', 'Events', 'Campus life', 'Tech', 'Creative', 'Career'].map(x => <option key={x}>{x}</option>)}
+                        </select>
+                      </label>
+                      <label style={{ display: 'grid', gap: 5, fontSize: 13 }}>Post type
+                        <select value={feedFilters.kind} onChange={e => setFeedFilters(v => ({ ...v, kind: e.target.value }))}>
+                          <option value="all">All types</option><option value="post">Post</option><option value="project">Project</option><option value="event">Event post</option><option value="announcement">Announcement</option>
+                        </select>
+                      </label>
+                      <label style={{ display: 'grid', gap: 5, fontSize: 13 }}>Date
+                        <select value={feedFilters.since} onChange={e => setFeedFilters(v => ({ ...v, since: e.target.value }))}>
+                          <option value="any">Any time</option><option value="24h">Last 24 hours</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option>
+                        </select>
+                      </label>
+                      <label style={{ display: 'grid', gap: 5, fontSize: 13 }}>Sort by
+                        <select value={feedFilters.sort} onChange={e => setFeedFilters(v => ({ ...v, sort: e.target.value }))}>
+                          <option value="latest">Latest</option><option value="popular">Most reactions</option>
+                        </select>
+                      </label>
+                      <button type="button" onClick={() => setFeedFilters({ category: 'All', kind: 'all', since: 'any', sort: 'latest' })} style={{ alignSelf: 'end' }}>Clear filters</button>
+                    </section>
+                  )}
 
                   <Composer onPost={addPost} me={user} />
 
@@ -1651,17 +1663,17 @@ export default function App() {
               ) : active === 'Notifications' ? (
                 <LiveNotificationsPage go={go} />
               ) : (
-                <Page
-                 name={active}
-                 posts={posts}
-                 go={go}
-                 notes={notes}
-                 setNotes={setNotes}
-                 onSignOut={signOut}
-                 renderPost={renderPost}
-                 user={user}
-                 onUserChange={setUser}
-                />
+               <Page
+  name={active}
+  posts={posts}
+  go={go}
+  notes={notes}
+  setNotes={setNotes}
+  onSignOut={signOut}
+  renderPost={renderPost}
+  user={user}
+  onUserChange={setUser}
+/>
               )}
             </div>
 
@@ -1670,6 +1682,8 @@ export default function App() {
                 people={people}
                 onConnect={connectTo}
                 onOpen={openProfile}
+                onTrend={tag => { setQuery(tag); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                onViewEvents={() => go('Campus Events')}
               />
             )}
           </div>
