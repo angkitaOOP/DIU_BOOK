@@ -1,0 +1,45 @@
+/* Explore videos + video upload (additive; uses the existing design tokens). */
+.vx-featured{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:auto auto;gap:16px}
+.vx-featured .vx-card.big{grid-row:span 2}
+.vx-featured:has(.vx-card:only-child){grid-template-columns:1fr}
+.vx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.vx-card{padding:0;overflow:hidden;display:flex;flex-direction:column;transition:border-color .15s,transform .15s}.vx-card:hover{border-color:var(--ink);transform:translateY(-2px)}
+.vx-thumb{position:relative;display:block;width:100%;aspect-ratio:16/10;background:linear-gradient(135deg,var(--iris-soft),var(--sun-soft));overflow:hidden;cursor:pointer}
+.vx-card.big .vx-thumb{aspect-ratio:16/11}
+.vx-thumb img{width:100%;height:100%;object-fit:cover;transition:transform .3s}.vx-thumb:hover img{transform:scale(1.04)}
+.vx-play{position:absolute;inset:0;margin:auto;width:54px;height:54px;border-radius:50%;background:var(--sun);color:var(--ink);border:2px solid var(--ink);display:grid;place-items:center;box-shadow:3px 3px 0 var(--ink)}
+.vx-card.big .vx-play{width:68px;height:68px}
+.vx-views{position:absolute;left:10px;bottom:10px;display:flex;gap:5px;align-items:center;padding:3px 10px;border-radius:99px;background:var(--ink);color:#fff;font-size:12px;font-weight:700}
+.vx-body{padding:14px 16px 12px;display:flex;flex-direction:column;gap:10px;flex:1}
+.vx-title{font-size:15px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.vx-card.big .vx-title{font:700 20px 'Bricolage Grotesque',sans-serif}
+.vx-meta{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.vx-creator{display:flex;gap:8px;align-items:center;text-align:left;font-size:13.5px;font-weight:600;min-width:0}.vx-creator>span{min-width:0}.vx-creator .avatar{width:30px;height:30px}
+.vx-creator small{display:block;font-weight:500;font-size:12px;color:var(--mute)}
+.vx-actions{display:flex;gap:6px;margin-top:auto}
+.vx-actions button{display:flex;gap:6px;align-items:center;height:34px;padding:0 12px;border-radius:99px;font-size:13px;font-weight:600;background:var(--bg)}
+.vx-actions button:hover{background:var(--sun-soft)}.vx-actions .on{background:var(--sun-soft)}.vx-actions .like.on{background:#ffe9ee;color:var(--heart)}.vx-actions .push{margin-left:auto}
+.vx-actions.big button{height:40px;padding:0 16px;font-size:14px}
+.vx-more{align-self:center}
+/* viewer */
+.vx-viewer{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);width:min(1080px,100%);max-height:92vh;overflow:hidden}
+.vx-stage{background:#000;display:grid;place-items:center;min-height:300px}.vx-stage video{width:100%;max-height:92vh}
+.vx-broken{color:#fff;padding:24px;text-align:center}.vx-broken a{color:var(--sun);text-decoration:underline}
+.vx-side{display:flex;flex-direction:column;gap:12px;padding:18px;overflow-y:auto;max-height:92vh;min-width:0}
+.vx-side-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.vx-side-head .vx-creator{font-size:15px}.vx-side-head .vx-creator .avatar{width:44px;height:44px}
+.vx-caption-text{white-space:pre-wrap;line-height:1.55;overflow-wrap:anywhere}
+.vx-stats{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--mute)}.vx-stats span:first-child{display:flex;gap:5px;align-items:center}
+.vx-ch{font-size:15px;margin-top:4px}
+.vx-comments{display:flex;flex-direction:column;gap:12px;min-height:60px}.vx-comment{display:flex;gap:10px;font-size:14px}.vx-comment p{line-height:1.45;overflow-wrap:anywhere}
+/* upload */
+.vx-create{width:min(560px,100%)}.vx-form{display:flex;flex-direction:column;gap:14px;padding:0 20px 20px}
+.vx-drop{display:flex;flex-direction:column;gap:6px;align-items:center;padding:32px 16px;border:2px dashed var(--ink);border-radius:20px;background:var(--sun-soft);text-align:center}.vx-drop:hover{background:var(--sun)}.vx-drop span{font-size:13px;color:#4a4766}
+.vx-preview{display:flex;flex-direction:column;gap:10px;align-items:flex-start}.vx-preview video{width:100%;max-height:260px;border-radius:16px;background:#000}
+.vx-caption{min-height:90px;border:2px solid var(--line);border-radius:16px;padding:12px;resize:vertical;outline:0;font-weight:500}.vx-caption:focus{border-color:var(--ink)}
+.vx-cats{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}.vx-cats legend{font-size:14px;font-weight:700;margin-bottom:8px;padding:0}
+.vx-cats button{height:36px;padding:0 14px;border-radius:99px;border:2px solid var(--line);font-weight:600;font-size:13.5px}.vx-cats .selected{background:var(--ink);color:var(--sun);border-color:var(--ink)}
+.vx-hint{margin-top:-6px}
+.vx-progress{position:relative;height:36px;border-radius:99px;background:var(--bg);overflow:hidden;display:grid;place-items:center;font-size:13px;font-weight:700}
+.vx-progress i{position:absolute;inset:0 auto 0 0;background:var(--sun);transition:width .15s}.vx-progress span{position:relative}
+@media(max-width:860px){.vx-featured{grid-template-columns:1fr}.vx-featured .vx-card.big{grid-row:auto}
+.vx-viewer{grid-template-columns:1fr;overflow-y:auto}.vx-side{max-height:none}.vx-stage video{max-height:56vh}}
+@media(prefers-reduced-motion:reduce){.vx-card,.vx-thumb img,.vx-progress i{transition:none}}
