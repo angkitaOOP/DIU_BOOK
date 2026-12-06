@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2, MapPin, GraduationCap, Mail, Github, Linkedin, ExternalLink, Edit3, UserPlus, UserRound,
-  PlusCircle, Plus, ChevronRight, Sparkles, Clock3, Briefcase
+  PlusCircle, Plus, ChevronRight, Sparkles, Clock3, Briefcase, Camera, Loader2
 } from 'lucide-react';
 import { api } from './lib/api.js';
 
@@ -14,12 +14,62 @@ export default function ProfilePage({ userId, me, onBack, onMeChange }) {
   const [editing, setEditing] = useState(false), [draft, setDraft] = useState({}), [newSkill, setNewSkill] = useState('');
   const [posts, setPosts] = useState(null), [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
   const [proj, setProj] = useState(null), [edu, setEdu] = useState(null);
+  const avatarInputRef = useRef(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
   const isSelf = Number(userId) === me.id;
 
   const load = async () => {
     try { const r = await api.users.get(userId); setP(r.profile); setErr(''); }
     catch (e) { setErr(e.status === 404 ? 'This member was not found.' : e.message); }
   };
+  const changeProfilePicture = async (event) => {
+  const file = event.target.files?.[0];
+
+  if (!file) return;
+
+  // Only allow image files
+  if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+    setMsg('Please select a JPG, PNG, WEBP or GIF image.');
+    event.target.value = '';
+    return;
+  }
+
+  // Maximum image size: 5 MB
+  if (file.size > 5 * 1024 * 1024) {
+    setMsg('Image must be smaller than 5 MB.');
+    event.target.value = '';
+    return;
+  }
+
+  setAvatarBusy(true);
+  setMsg('');
+
+  try {
+    // Upload image to Cloudinary
+    const uploaded = await api.upload(file, 'avatars');
+
+    // Save the uploaded image URL to the user's database record
+    const result = await api.users.updateMe({
+      avatarUrl: uploaded.url
+    });
+
+    // Update profile immediately
+    setP(previous => ({
+      ...previous,
+      avatarUrl: result.user.avatarUrl
+    }));
+
+    // Update the logged-in user's information in App.jsx
+    onMeChange?.(result.user);
+
+    setMsg('Profile picture updated successfully!');
+  } catch (error) {
+    setMsg(error.message || 'Could not update profile picture.');
+  } finally {
+    setAvatarBusy(false);
+    event.target.value = '';
+  }
+ };
   useEffect(() => { setP(null); setPosts(null); setTab('Overview'); setEditing(false); load(); }, [userId]);
   useEffect(() => { if (tab === 'Posts' && posts === null) api.posts.byUser(userId).then(r => setPosts(r.items)).catch(() => setPosts([])); }, [tab, userId]);
 
@@ -54,7 +104,48 @@ export default function ProfilePage({ userId, me, onBack, onMeChange }) {
     <section className="profile-hero card">
       <div className="profile-cover-large"><div className="cover-orbit orbit-one" /><div className="cover-orbit orbit-two" /><div className="cover-brand">DIU<span>Link</span></div></div>
       <div className="profile-hero-body">
-        <div className="profile-avatar-wrap"><Avatar src={p.avatarUrl} size="profile-xl" /><span className="profile-verified"><CheckCircle2 size={16} /> DIU verified</span></div>
+       <div className="profile-avatar-wrap">
+
+  <div className="profile-avatar-edit">
+
+    <Avatar src={p.avatarUrl} size="profile-xl" />
+
+    {isSelf && (
+      <>
+        <button
+          type="button"
+          className="change-avatar-btn"
+          onClick={() => avatarInputRef.current?.click()}
+          disabled={avatarBusy}
+          title="Change profile picture"
+        >
+          {avatarBusy ? (
+            <Loader2 size={17} className="avatar-spinner" />
+          ) : (
+            <Camera size={17} />
+          )}
+          <span>
+            {avatarBusy ? 'Uploading...' : 'Change photo'}
+          </span>
+        </button>
+
+        <input
+          ref={avatarInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          hidden
+          onChange={changeProfilePicture}
+        />
+      </>
+    )}
+
+  </div>
+
+  <span className="profile-verified">
+    <CheckCircle2 size={16} /> DIU verified
+  </span>
+
+</div>
         <div className="profile-hero-main">
           <div className="profile-name-row"><div>
             {editing ? <input className="bio-editor" style={{ minHeight: 0, height: 40, fontSize: 20, fontWeight: 700 }} {...field('name')} /> : <h1>{p.name} <CheckCircle2 size={19} /></h1>}

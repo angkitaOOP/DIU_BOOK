@@ -13,14 +13,87 @@ button{border:0;background:none}
 .btn-primary{background:var(--ink);color:var(--sun)}.btn-primary:hover{transform:translateY(-2px)}.btn-primary:disabled{opacity:.35;transform:none;cursor:not-allowed}
 .btn-outline{border:2px solid var(--ink);background:#fff}.btn-outline:hover{background:var(--sun)}
 
+
 /* brand + avatar */
 .brand{display:flex;align-items:center;gap:10px}
 .brand-mark{width:38px;height:38px;border-radius:13px;background:var(--sun);display:grid;place-items:center;font:800 22px 'Bricolage Grotesque';transform:rotate(-6deg);border:2px solid var(--ink)}
 .brand-mark i{display:none}.brand-name{font-size:24px;font-weight:800}.brand-name span{background:var(--sun);padding:0 6px;border-radius:8px;margin-left:2px}
-.avatar{position:relative;flex:none;border-radius:50%;background:var(--iris-soft);display:grid;place-items:center;width:40px;height:40px}
-.avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover}
-.avatar-lg{width:48px;height:48px}.avatar-story{width:62px;height:62px}.avatar-profile-xl{width:132px;height:132px;border:5px solid #fff}
-.avatar i{position:absolute;right:1px;bottom:1px;width:12px;height:12px;border-radius:50%;background:#2fcf7a;border:2px solid #fff}
+
+/* Shared circular profile pictures */
+
+/* Force all shared avatars to be perfect circles */
+.avatar {
+  position: relative;
+  flex: 0 0 auto;
+  display: block;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  aspect-ratio: 1 / 1;
+  border-radius: 50% !important;
+  overflow: hidden;
+  background: var(--iris-soft);
+}
+
+.avatar > img {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none;
+  object-fit: cover;
+  border-radius: 50% !important;
+}
+
+/* Keep the online indicator visible */
+.avatar i {
+  position: absolute;
+  z-index: 2;
+  right: 1px;
+  bottom: 1px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #2fcf7a;
+  border: 2px solid #fff;
+}
+
+.avatar-lg {
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+}
+
+.avatar-story {
+  width: 62px;
+  height: 62px;
+  min-width: 62px;
+  min-height: 62px;
+}
+
+.avatar-profile-xl {
+  width: 132px;
+  height: 132px;
+  min-width: 132px;
+  min-height: 132px;
+  border: 5px solid #fff;
+}
+
+
+.avatar i {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #2fcf7a;
+  border: 2px solid #fff;
+}
+
 
 /* sidebar */
 .sidebar{position:fixed;inset:0 auto 0 0;width:260px;padding:24px 16px;display:flex;flex-direction:column;gap:6px;overflow-y:auto;z-index:30;background:var(--bg)}
@@ -393,12 +466,20 @@ button{border:0;background:none}
   border-radius: 12px;
 }
 
+
+
 .club-member img {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
+  display: block;
+  flex: 0 0 44px;
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px;
+  aspect-ratio: 1 / 1;
   object-fit: cover;
+  border-radius: 50% !important;
 }
+
+
 
 .club-member div {
   display: flex;
@@ -741,4 +822,50 @@ button{border:0;background:none}
 .app-shell[data-theme="dark"] .bubble.me {
   background: #5145a5;
   color: #ffffff;
+}
+/* Profile picture upload */
+
+.profile-avatar-edit {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+}
+
+.change-avatar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.change-avatar-btn:hover {
+  border-color: var(--iris);
+  color: var(--iris);
+  transform: translateY(-1px);
+}
+
+.change-avatar-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.avatar-spinner {
+  animation: avatar-spin 1s linear infinite;
+}
+
+@keyframes avatar-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
