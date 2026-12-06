@@ -43,11 +43,9 @@ const body = z.object({
   imageUrl: z.string().refine(isOurAsset, 'Upload the file through /api/upload first.').optional(),
 }).refine(v => !v.endsAt || v.endsAt > v.startsAt, { message: 'End time must be after the start.', path: ['endsAt'] });
 
-// Platform admins, or admins of the hosting club, can create events.
+// Any authenticated active DIULink member can publish a campus event.
 router.post('/', validate(body), asyncHandler(async (req, res) => {
   const b = req.body;
-  if (req.user.role !== 'admin' && !(b.clubId && await isClubAdmin(req.user.id, b.clubId)))
-    throw new AppError(403, 'Only club admins or DIU staff can create events.', 'FORBIDDEN');
   const r = await q('INSERT INTO events (title, description, category, location, starts_at, ends_at, club_id, host_id, image_url) VALUES (?,?,?,?,?,?,?,?,?)',
     [b.title, b.description || null, b.category, b.location || null, b.startsAt, b.endsAt || null, b.clubId || null, req.user.id, b.imageUrl || null]);
   res.status(201).json({ event: shape(await one(`SELECT ${SELECT} WHERE e.id = ?`, [req.user.id, r.insertId])) });

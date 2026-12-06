@@ -1,8 +1,7 @@
-import { api } from './lib/api';
 import ClubPage from './ClubPage.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from './lib/api';
-import { Bell, Play, Eye, Heart, FileText, Search, Send, Check, X, MapPin, Clock3, Bookmark, Briefcase, CalendarDays, UserPlus, GraduationCap, Hash, LogOut, ChevronLeft, Users, Compass, MessageCircle } from 'lucide-react';
+import { Bell, Play, Eye, Heart, FileText, Search, Send, Check, X, MapPin, Clock3, Bookmark, Briefcase, CalendarDays, Plus, UserPlus, GraduationCap, Hash, LogOut, ChevronLeft, Users, Compass, MessageCircle } from 'lucide-react';
 
 const img = id => `https://i.pravatar.cc/100?img=${id}`;
 const Av = ({ id, src, size = '' }) => <span className={`avatar ${size}`}><img src={src || img(id)} alt="" /></span>;
@@ -97,12 +96,62 @@ function Jobs() {
 /* ---------- Events ---------- */
 function Events() {
   const [tab, setTab] = useState('All'), [items, setItems] = useState([]), [q, setQ] = useState(''), [error, setError] = useState('');
-  const categories = ['All', 'Tech', 'Career', 'Creative'];
-  const load = async () => { try { const r = await api.events.list({ q, ...(tab !== 'All' ? { category: tab } : {}) }); setItems(r.items || []); setError(''); } catch (e) { setError(e.message || 'Could not load events.'); } };
+  const [showForm, setShowForm] = useState(false), [busy, setBusy] = useState(false);
+  const [form, setForm] = useState({ title: '', description: '', category: 'Tech', location: '', startsAt: '', endsAt: '' });
+  const categories = ['All', 'Tech', 'Career', 'Creative', 'Culture', 'General'];
+  const load = async () => {
+    try {
+      const r = await api.events.list({ q, ...(tab !== 'All' ? { category: tab } : {}) });
+      setItems(r.items || []);
+      setError('');
+    } catch (e) { setError(e.message || 'Could not load events.'); }
+  };
   useEffect(() => { load(); }, [q, tab]);
+  const setField = e => setForm(f => ({ ...f, [e.target.name]: e.target.value }));
+  const publishEvent = async e => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await api.events.create({
+        title: form.title.trim(),
+        description: form.description.trim(),
+        category: form.category,
+        location: form.location.trim(),
+        startsAt: new Date(form.startsAt).toISOString(),
+        ...(form.endsAt ? { endsAt: new Date(form.endsAt).toISOString() } : {}),
+      });
+      setForm({ title: '', description: '', category: 'Tech', location: '', startsAt: '', endsAt: '' });
+      setShowForm(false);
+      await load();
+    } catch (e) { setError(e.message || 'Could not publish event.'); }
+    finally { setBusy(false); }
+  };
   const toggleGoing = async ev => { try { ev.going ? await api.events.notGoing(ev.id) : await api.events.going(ev.id); await load(); } catch (e) { setError(e.message); } };
-  return <><Head t="Campus events" s="Workshops, fests and meetups happening at DIU." /><div className="toolbar"><Tabs items={categories} v={tab} set={setTab} /><Find q={q} set={setQ} ph="Search events" /></div>{error && <p role="alert" className="sub">{error}</p>}
-    {items.length ? <div className="grid-cards">{items.map(e => { const date = e.startsAt ? new Date(e.startsAt) : null; return <article className="card tile" key={e.id}><div className="tile-top"><div className="event-date blue"><b>{date && !Number.isNaN(date.getTime()) ? date.getDate() : '—'}</b><span>{date && !Number.isNaN(date.getTime()) ? date.toLocaleString(undefined, { month: 'short' }) : ''}</span></div><div><b>{e.title}</b><span className="sub">by {e.hostName || 'DIU community'}</span></div></div>{e.description && <p>{e.description}</p>}<span className="sub meta"><Clock3 size={13}/>{date ? date.toLocaleString() : 'Time not specified'}</span><span className="sub meta"><MapPin size={13}/>{e.location || 'Location to be announced'}</span><div className="tile-foot"><span className="sub">{e.goingCount || 0} going</span><button className={`btn-primary btn-sm ${e.going ? 'btn-on' : ''}`} aria-pressed={e.going} onClick={() => toggleGoing(e)}>{e.going ? <><Check size={14}/> Going</> : 'I’m going'}</button></div></article>; })}</div> : <div className="empty-search card"><CalendarDays size={23}/><b>No upcoming events listed</b><span>Check back for events posted by DIU clubs and authorized organizers.</span></div>}</>;
+  return <>
+    <Head t="Campus events" s="Workshops, fests and meetups happening at DIU.">
+      <button className="btn-primary btn-sm" type="button" onClick={() => { setShowForm(v => !v); setError(''); }}>
+        {showForm ? <><X size={14}/> Cancel</> : <><Plus size={15}/> Add event</>}
+      </button>
+    </Head>
+    {showForm && <form className="card list" onSubmit={publishEvent}>
+      <h3>Create a campus event</h3>
+      <label className="field"><span>Event title</span><input name="title" value={form.title} onChange={setField} required minLength={3} maxLength={160} placeholder="e.g. SWE Fest 2026" /></label>
+      <label className="field"><span>Description</span><textarea name="description" value={form.description} onChange={setField} rows={3} maxLength={4000} placeholder="Tell students about this event..." /></label>
+      <div className="toolbar">
+        <label className="field"><span>Category</span><select name="category" value={form.category} onChange={setField}>{categories.filter(c => c !== 'All').map(c => <option key={c} value={c}>{c}</option>)}</select></label>
+        <label className="field"><span>Venue</span><input name="location" value={form.location} onChange={setField} maxLength={160} placeholder="DIU Auditorium" /></label>
+      </div>
+      <div className="toolbar">
+        <label className="field"><span>Start date and time</span><input name="startsAt" type="datetime-local" value={form.startsAt} onChange={setField} required /></label>
+        <label className="field"><span>End date and time (optional)</span><input name="endsAt" type="datetime-local" value={form.endsAt} onChange={setField} min={form.startsAt || undefined} /></label>
+      </div>
+      <button className="btn-primary btn-sm" type="submit" disabled={busy}>{busy ? 'Publishing…' : <><Plus size={14}/> Publish event</>}</button>
+    </form>}
+    <div className="toolbar"><Tabs items={categories} v={tab} set={setTab} /><Find q={q} set={setQ} ph="Search events" /></div>
+    {error && <p role="alert" className="sub">{error}</p>}
+    {items.length ? <div className="grid-cards">{items.map(e => { const date = e.startsAt ? new Date(e.startsAt) : null; return <article className="card tile" key={e.id}><div className="tile-top"><div className="event-date blue"><b>{date && !Number.isNaN(date.getTime()) ? date.getDate() : '—'}</b><span>{date && !Number.isNaN(date.getTime()) ? date.toLocaleString(undefined, { month: 'short' }) : ''}</span></div><div><b>{e.title}</b><span className="sub">by {e.hostName || 'DIU community'}</span></div></div>{e.description && <p>{e.description}</p>}<span className="sub meta"><Clock3 size={13}/>{date ? date.toLocaleString() : 'Time not specified'}</span><span className="sub meta"><MapPin size={13}/>{e.location || 'Location to be announced'}</span><div className="tile-foot"><span className="sub">{e.goingCount || 0} going</span><button className={`btn-primary btn-sm ${e.going ? 'btn-on' : ''}`} aria-pressed={e.going} onClick={() => toggleGoing(e)}>{e.going ? <><Check size={14}/> Going</> : 'I’m going'}</button></div></article>; })}</div> : <div className="empty-search card"><CalendarDays size={23}/><b>No upcoming events listed</b><span>Be the first to add a campus event.</span></div>}
+  </>;
 }
 
 /* ---------- Clubs ---------- */
@@ -194,154 +243,22 @@ function Saved({ posts, renderPost, go }) {
 }
 
 /* ---------- Settings ---------- */
-function Settings({ onSignOut, user, onUserChange }) {
-  const [s, setS] = useState({
-    reactions: true,
-    messages: true,
-    jobs: true,
-    events: false,
-    visible: true,
-    alumni: true,
-    online: true
-  });
-
-  const [name, setName] = useState(user?.name || '');
-  const [dept, setDept] = useState(user?.department || '');
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-    const saveChanges = async () => {
-    try {
-      setLoading(true);
-      setError('');
-      setSaved(false);
-
-      if (!name.trim()) {
-        setError('Name cannot be empty.');
-        return;
-      }
-
-      const response = await api.users.updateMe({
-        name: name.trim(),
-        department: dept.trim()
-      });
-
-      onUserChange(response.user);
-
-      setSaved(true);
-
-    } catch (err) {
-      setError(err.message || 'Could not save changes.');
-    } finally {
-      setLoading(false);
-    }
-  };
+function Settings({ onSignOut }) {
+  const [s, setS] = useState({ reactions: true, messages: true, jobs: true, events: false, visible: true, alumni: true, online: true });
+  const [dept, setDept] = useState('Software Engineering'), [saved, setSaved] = useState(false);
   const row = (k, t, d) => <div className="row"><span className="row-main"><b>{t}</b><span className="sub">{d}</span></span><Toggle on={s[k]} set={v => setS({ ...s, [k]: v })} label={t} /></div>;
   return <><Head t="Settings" s="Control what you see and who sees you." />
-  <section className="card">
-
-  <div className="row">
-    <span className="row-main">
-      <h3>Account</h3>
-    </span>
-  </div>
-
-  {/* User Name */}
-  <div className="row">
-    <label className="field set-field">
-      <span>Full name</span>
-
-      <input
-        type="text"
-        value={name}
-        onChange={e => {
-          setName(e.target.value);
-          setSaved(false);
-        }}
-        placeholder="Enter your name"
-      />
-    </label>
-  </div>
-
-  {/* DIU Email */}
-  <div className="row">
-    <label className="field set-field">
-      <span>DIU email</span>
-
-      <div className="field-box">
-        <input
-          type="email"
-          value={user?.email || ''}
-          readOnly
-          aria-readonly="true"
-        />
-
-        <Check size={16} />
-      </div>
-    </label>
-  </div>
-
-  {/* Department */}
-  <div className="row">
-    <label className="field set-field">
-      <span>Department</span>
-
-      <input
-        type="text"
-        value={dept}
-        onChange={e => {
-          setDept(e.target.value);
-          setSaved(false);
-        }}
-        placeholder="Enter your department"
-      />
-    </label>
-  </div>
-
-  {/* Save Button */}
-  <div className="row">
-
-    <button
-      className="btn-primary btn-sm"
-      onClick={saveChanges}
-      disabled={loading}
-    >
-      {loading ? 'Saving...' : 'Save changes'}
-    </button>
-
-    {saved && (
-      <span className="sub" role="status">
-        Changes saved successfully!
-      </span>
-    )}
-
-    {error && (
-      <span className="sub" role="alert">
-        {error}
-      </span>
-    )}
-
-  </div></section>
+    <section className="card"><div className="row"><span className="row-main"><h3>Account</h3></span></div>
+      <div className="row"><label className="field set-field"><span>DIU email</span><div className="field-box"><input value="urbi@diu.edu.bd" readOnly aria-readonly="true" /><Check size={16} /></div></label></div>
+      <div className="row"><label className="field set-field"><span>Department</span><input value={dept} onChange={e => { setDept(e.target.value); setSaved(false); }} /></label></div>
+      <div className="row"><button className="btn-primary btn-sm" onClick={() => setSaved(true)}>Save changes</button>{saved && <span className="sub" role="status">Changes saved</span>}</div></section>
     <section className="card"><div className="row"><span className="row-main"><h3>Notifications</h3></span></div>{row('reactions', 'Reactions and comments', 'When someone responds to your posts')}{row('messages', 'New messages', 'Chats from batchmates, alumni and clubs')}{row('jobs', 'Job alerts', 'Referrals and on-campus drives')}{row('events', 'Event reminders', 'The day before an event you joined')}</section>
     <section className="card"><div className="row"><span className="row-main"><h3>Privacy</h3></span></div>{row('visible', 'Profile visible to DIU members', 'Only people with a DIU email can see it')}{row('alumni', 'Let alumni message me', 'Alumni can send you requests and referrals')}{row('online', 'Show when I’m active', 'A green dot next to your name')}</section>
     <button className="btn-outline signout" onClick={onSignOut}><LogOut size={16} /> Sign out</button></>;
 }
 
-export default function Page({
-  name,
-  posts,
-  renderPost,
-  go,
-  onSignOut,
-  notes,
-  setNotes,
-  user,
-  onUserChange
-}) {
-  const map = { Messages: <Messages />, Notifications: <Notifications n={notes} setN={setNotes} />, 'Jobs & Internships': <Jobs />, 'Campus Events': <Events />, 'Clubs & Communities': <ClubPage />, 'Alumni Connect': <Alumni go={go} />, 'My Network': <Network go={go} />, Explore: <Explore go={go} />, 'Saved Posts': <Saved posts={posts} renderPost={renderPost} go={go} />, Settings: <Settings onSignOut={onSignOut}
-    user={user}
-    onUserChange={onUserChange}
-  /> };
+export default function Page({ name, posts, renderPost, go, onSignOut, notes, setNotes }) {
+  const map = { Messages: <Messages />, Notifications: <Notifications n={notes} setN={setNotes} />, 'Jobs & Internships': <Jobs />, 'Campus Events': <Events />, 'Clubs & Communities': <ClubPage />, 'Alumni Connect': <Alumni go={go} />, 'My Network': <Network go={go} />, Explore: <Explore go={go} />, 'Saved Posts': <Saved posts={posts} renderPost={renderPost} go={go} />, Settings: <Settings onSignOut={onSignOut} /> };
   return map[name] || <Explore go={go} />;
 }
 
